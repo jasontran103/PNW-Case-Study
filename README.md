@@ -1,4 +1,4 @@
-# AI-Powered Journaling Companion ✍️
+# MindScribe AI
 
 A private, empathetic, and intelligent journaling companion that makes self-reflection a seamless and insightful daily habit.
 
