@@ -1,7 +1,7 @@
 import { Prompt } from '@/types/journal';
 import { JournalEntry } from '@/types/journal';
 import { JournalStorage } from './storage';
-import { SentimentAnalyzer } from './sentiment';
+import { getThemeStats } from './sentiment';
 
 /**
  * Generate context-aware prompts based on user's journal history
@@ -43,7 +43,7 @@ export class PromptGenerator {
   /**
    * Get a contextual prompt based on recent entries
    */
-  static getContextualPrompt(): Prompt {
+  static async getContextualPrompt(): Promise<Prompt> {
     const entries = JournalStorage.getAllEntries();
     
     if (entries.length === 0) {
@@ -55,22 +55,30 @@ export class PromptGenerator {
       };
     }
 
-    // Get recent entries (last 7 days)
+    function parseLocalDate(dateStr: string) {
+      const [year, month, day] = dateStr.split('-').map(Number);
+      return new Date(year, month - 1, day); // month is 0-indexed
+    }
+    
+
     const recentEntries = entries
-      .filter((entry) => {
-        const entryDate = new Date(entry.date);
-        const weekAgo = new Date();
-        weekAgo.setDate(weekAgo.getDate() - 7);
-        return entryDate >= weekAgo;
-      })
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    .filter((entry) => {
+      const entryDate = parseLocalDate(entry.date); // use local date
+      const weekAgo = new Date();
+      weekAgo.setDate(weekAgo.getDate() - 7);
+      weekAgo.setHours(0, 0, 0, 0); // start of day
+  
+      return entryDate >= weekAgo;
+    })
+    .sort((a, b) => parseLocalDate(b.date).getTime() - parseLocalDate(a.date).getTime());  
+
 
     if (recentEntries.length === 0) {
       return this.getRandomBasePrompt();
     }
 
     // Analyze recent patterns
-    const recentThemes = SentimentAnalyzer.getThemeStats(recentEntries);
+    const recentThemes = await getThemeStats(recentEntries);
     const avgSentiment = recentEntries.reduce((sum, e) => sum + e.sentiment.score, 0) / recentEntries.length;
     const lastEntry = recentEntries[0];
 

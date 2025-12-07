@@ -2,21 +2,26 @@
 
 import { JournalEntry } from '@/types/journal'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts'
-import { SentimentAnalyzer } from '@/lib/sentiment'
-import { useMemo } from 'react'
+import { getThemeStats } from '@/lib/sentiment'
+import { useState, useEffect } from 'react'
 
 interface ThemeChartProps {
   entries: JournalEntry[]
 }
 
 export function ThemeChart({ entries }: ThemeChartProps) {
-  const chartData = useMemo(() => {
-    const themes = SentimentAnalyzer.getThemeStats(entries)
-    return themes.slice(0, 8).map((theme) => ({
-      name: theme.name.charAt(0).toUpperCase() + theme.name.slice(1),
-      frequency: theme.frequency,
-      sentiment: Number(theme.sentiment.toFixed(2)),
-    }))
+  const [chartData, setChartData] = useState<Array<{ name: string; frequency: number; sentiment: number }>>([])
+
+  useEffect(() => {
+    const loadThemes = async () => {
+      const themes = await getThemeStats(entries)
+      setChartData(themes.slice(0, 8).map((theme) => ({
+        name: theme.name.charAt(0).toUpperCase() + theme.name.slice(1),
+        frequency: theme.frequency,
+        sentiment: Number(theme.sentiment.toFixed(2)),
+      })))
+    }
+    loadThemes()
   }, [entries])
 
   if (entries.length === 0 || chartData.length === 0) {

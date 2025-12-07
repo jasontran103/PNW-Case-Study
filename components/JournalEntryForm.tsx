@@ -3,7 +3,7 @@
 import { useState } from 'react'
 import { Prompt, JournalEntry } from '@/types/journal'
 import { JournalStorage } from '@/lib/storage'
-import { SentimentAnalyzer } from '@/lib/sentiment'
+import { analyzeEmotion, extractThemes } from '@/lib/sentiment'
 import { format } from 'date-fns'
 import { Save, Loader2 } from 'lucide-react'
 
@@ -36,16 +36,17 @@ export function JournalEntryForm({ prompt, onSaved }: JournalEntryFormProps) {
         id: `entry-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
         content: content.trim(),
         date: format(new Date(), 'yyyy-MM-dd'),
-        sentiment: { score: 0, magnitude: 0 },
+        sentiment: { score: 0, label: 'neutral' },
         themes: [],
         createdAt: Date.now(),
       }
 
       // Analyze sentiment and themes
-      const analyzed = SentimentAnalyzer.analyzeEntry(entry)
+      const sentiment = await analyzeEmotion(entry.content)
+      const themes = await extractThemes(entry.content)
 
       // Save entry
-      JournalStorage.saveEntry(analyzed)
+      JournalStorage.saveEntry({...entry, sentiment, themes})
 
       // Reset form
       setContent('')

@@ -3,7 +3,7 @@
 import { JournalEntry } from '@/types/journal'
 import { format, formatDistanceToNow } from 'date-fns'
 import { Calendar, Loader2 } from 'lucide-react'
-import Link from 'next/link'
+// import Link from 'next/link'
 
 interface RecentEntriesProps {
   entries: JournalEntry[]
@@ -25,17 +25,22 @@ export function RecentEntries({ entries, isLoading }: RecentEntriesProps) {
     return null
   }
 
-  const getSentimentColor = (score: number) => {
-    if (score > 0.3) return 'text-green-600 dark:text-green-400'
-    if (score < -0.3) return 'text-red-600 dark:text-red-400'
-    return 'text-gray-600 dark:text-gray-400'
+  function parseLocalDate(dateStr: string) {
+    const [year, month, day] = dateStr.split('-').map(Number);
+    return new Date(year, month - 1, day); // month is 0-indexed
   }
+  
 
-  const getSentimentLabel = (score: number) => {
-    if (score > 0.3) return 'Positive'
-    if (score < -0.3) return 'Challenging'
-    return 'Neutral'
+  const getSentimentColor: Record<string, string> = {
+    joy: 'text-yellow-500 dark:text-yellow-400',
+    surprise: 'text-purple-500 dark:text-purple-400',
+    neutral: 'text-gray-600 dark:text-gray-400',
+    sadness: 'text-blue-600 dark:text-blue-400',
+    fear: 'text-indigo-600 dark:text-indigo-400',
+    anger: 'text-red-600 dark:text-red-400',
+    disgust: 'text-green-600 dark:text-green-400',
   }
+  
 
   return (
     <div className="bg-white dark:bg-gray-800 rounded-lg shadow-md p-6">
@@ -54,12 +59,12 @@ export function RecentEntries({ entries, isLoading }: RecentEntriesProps) {
                 dateTime={entry.date}
                 className="text-sm font-medium text-gray-700 dark:text-gray-300"
               >
-                {format(new Date(entry.date), 'MMM d, yyyy')}
+                {format(parseLocalDate(entry.date), 'MMM d, yyyy')}
               </time>
               <span
-                className={`text-xs font-medium ${getSentimentColor(entry.sentiment.score)}`}
+                className={`text-xs font-medium ${getSentimentColor[entry.sentiment.label]}`}
               >
-                {getSentimentLabel(entry.sentiment.score)}
+                {entry.sentiment.label ? entry.sentiment.label.charAt(0).toUpperCase() + entry.sentiment.label.slice(1) : 'Neutral'}
               </span>
             </div>
             <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2">

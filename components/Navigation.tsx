@@ -19,7 +19,7 @@ export function Navigation() {
         <div className="flex items-center justify-between h-16">
           <Link href="/" className="flex items-center gap-2 text-xl font-bold text-primary-600">
             <BookOpen className="w-6 h-6" />
-            <span>Journal AI</span>
+            <span>MindScribe AI</span>
           </Link>
 
           <div className="flex gap-1">

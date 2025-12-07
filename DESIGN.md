@@ -8,8 +8,8 @@ The AI-Powered Journaling Companion is a private, client-side application that h
 
 ### Tech Stack
 
-- **Framework**: Next.js 14 with App Router
-- **Language**: TypeScript (strict mode)
+- **Framework**: Next.js 14
+- **Language**: TypeScript
 - **Styling**: Tailwind CSS
 - **Charts**: Recharts
 - **Icons**: Lucide React
@@ -17,8 +17,8 @@ The AI-Powered Journaling Companion is a private, client-side application that h
 
 ### Key Design Decisions
 
-1. **Privacy-First**: All data processing happens on-device. No external API calls for sentiment analysis or data storage.
-2. **Client-Side Only**: No backend required - all functionality runs in the browser.
+1. **Client-Side Only**: No backend required - all functionality runs in the browser.
+2. **Sentiment Analysis**: Performs sentiment analysis using j-hartmann/emotion-english-distilroberta-base API.
 3. **Progressive Enhancement**: Works offline after initial load.
 4. **Accessibility**: ARIA labels, keyboard navigation, semantic HTML.
 
@@ -28,7 +28,7 @@ The AI-Powered Journaling Companion is a private, client-side application that h
 
 - **Context-Aware Generation**: Prompts are generated based on:
   - Recent entry themes (work, family, relationships, etc.)
-  - Sentiment trends (positive, negative, neutral)
+  - Sentiment trends (Ekman's 6 basic emotions)
   - Entry frequency (welcomes returning users)
   - Time since last entry
 
@@ -37,11 +37,11 @@ The AI-Powered Journaling Companion is a private, client-side application that h
 ### 2. Private Sentiment & Theme Analysis
 
 - **On-Device Analysis**: 
-  - Keyword-based sentiment analysis (no external APIs)
+  - AI-powered emotion analysis using `j-hartmannemotion-english-distilroberta-base`
   - Theme extraction using predefined keyword sets
   - Real-time analysis as entries are saved
 
-- **Implementation**: `lib/sentiment.ts` - `SentimentAnalyzer` class
+- **Implementation**: `lib/sentiment.ts` - `SentimentAnalyzer` class using the emotion-English model
 
 ### 3. Insightful Reflection Summaries
 
@@ -67,13 +67,13 @@ The AI-Powered Journaling Companion is a private, client-side application that h
 
 ```typescript
 {
-  id: string
-  content: string
-  date: string (ISO format)
-  sentiment: { score: number, magnitude: number }
-  themes: string[]
-  mood?: Mood
-  createdAt: number (timestamp)
+  id: string;
+  content: string;
+  date: string;
+  sentiment: SentimentScore;
+  themes: string[];
+  mood?: Mood;
+  createdAt: number;
 }
 ```
 
@@ -133,7 +133,6 @@ journal-ai/
 ## Privacy & Security
 
 - ✅ All data stored in browser localStorage
-- ✅ No external API calls
 - ✅ No user tracking
 - ✅ No data transmission
 - ✅ Works completely offline

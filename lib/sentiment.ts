@@ -1,130 +1,144 @@
-import { JournalEntry, SentimentScore, Theme } from '@/types/journal';
+"use server";
+
+import { InferenceClient } from "@huggingface/inference";
+import { JournalEntry, SentimentScore, Theme } from "@/types/journal";
+
+const hf = new InferenceClient(process.env.HF_API_KEY);
+
+// Emotion to sentiment score mapping
+// Based on j-hartmann/emotion-english-distilroberta-base model outputs
+const emotionToSentiment: Record<string, number> = {
+  'joy': 0.8,
+  'surprise': 0.3,
+  'neutral': 0.0,
+  'sadness': -0.7,
+  'fear': -0.6,
+  'anger': -0.8,
+  'disgust': -0.7,
+};
 
 /**
- * Simple sentiment analysis using keyword-based approach
- * This runs entirely on-device for privacy
+ * Convert emotion classification result to SentimentScore
  */
-export class SentimentAnalyzer {
-  private static positiveWords = [
-    'happy', 'joy', 'excited', 'grateful', 'thankful', 'blessed', 'love', 'loved',
-    'wonderful', 'amazing', 'great', 'good', 'excellent', 'fantastic', 'brilliant',
-    'proud', 'accomplished', 'successful', 'confident', 'hopeful', 'optimistic',
-    'peaceful', 'calm', 'relaxed', 'content', 'satisfied', 'fulfilled', 'energized',
-    'motivated', 'inspired', 'creative', 'productive', 'focused', 'clear'
-  ];
+function convertEmotionToSentiment(result: Array<{ label: string; score: number }>): SentimentScore {
+  if (!result || result.length === 0) {
+    return { score: 0, label: 'neutral' };
+  }
 
-  private static negativeWords = [
-    'sad', 'depressed', 'anxious', 'worried', 'stressed', 'overwhelmed', 'frustrated',
-    'angry', 'mad', 'upset', 'disappointed', 'hurt', 'lonely', 'isolated', 'tired',
-    'exhausted', 'drained', 'burned out', 'confused', 'lost', 'helpless', 'hopeless',
-    'guilty', 'ashamed', 'embarrassed', 'afraid', 'scared', 'fearful', 'nervous',
-    'uncomfortable', 'painful', 'difficult', 'challenging', 'struggling', 'failing'
-  ];
+  // Find the emotion with the highest score
+  const topEmotion = result.reduce((prev, current) => 
+    current.score > prev.score ? current : prev
+  );
 
-  private static themeKeywords: Record<string, string[]> = {
-    'work': ['work', 'job', 'career', 'office', 'colleague', 'boss', 'meeting', 'project', 'deadline', 'task'],
-    'family': ['family', 'parent', 'child', 'sibling', 'mother', 'father', 'son', 'daughter', 'relative'],
-    'relationships': ['friend', 'partner', 'relationship', 'dating', 'love', 'romance', 'social'],
-    'health': ['health', 'exercise', 'workout', 'fitness', 'diet', 'illness', 'pain', 'doctor', 'medical'],
-    'creativity': ['creative', 'art', 'music', 'writing', 'drawing', 'design', 'project', 'idea', 'inspiration'],
-    'stress': ['stress', 'anxious', 'worried', 'overwhelmed', 'pressure', 'tension', 'nervous'],
-    'gratitude': ['grateful', 'thankful', 'blessed', 'appreciate', 'appreciation'],
-    'growth': ['learned', 'growth', 'improved', 'progress', 'better', 'development', 'skill'],
+  const emotionLabel = topEmotion.label.toLowerCase().trim();
+  const confidence = Math.min(1, Math.max(0, topEmotion.score));
+
+  // Map emotion to sentiment score (-1 to 1)
+  const baseScore = emotionToSentiment[emotionLabel] ?? 0;
+
+  return {
+    score: Math.max(-1, Math.min(1, baseScore)),
+    label: emotionLabel,
   };
+}
 
-  /**
-   * Analyze sentiment of a text entry
-   */
-  static analyze(text: string): SentimentScore {
-    const lowerText = text.toLowerCase();
-    const words = lowerText.split(/\s+/);
-    
-    let positiveCount = 0;
-    let negativeCount = 0;
-    let totalWords = words.length;
+export async function analyzeEmotion(text: string): Promise<SentimentScore> {
+  if (!text) return { score: 0, label: 'neutral' }
 
-    // Count positive and negative words
-    words.forEach((word) => {
-      const cleanWord = word.replace(/[^\w]/g, '');
-      if (this.positiveWords.includes(cleanWord)) {
-        positiveCount++;
-      }
-      if (this.negativeWords.includes(cleanWord)) {
-        negativeCount++;
-      }
+  try {
+    const result = await hf.textClassification({
+      model: "j-hartmann/emotion-english-distilroberta-base",
+      inputs: text,
     });
 
-    // Calculate sentiment score (-1 to 1)
-    const score = totalWords > 0
-      ? (positiveCount - negativeCount) / Math.max(totalWords * 0.1, 1)
-      : 0;
+    // Normalize result to flat array
+    const predictions = Array.isArray(result[0]) ? result[0] : result;
 
-    // Clamp score to -1 to 1 range
-    const clampedScore = Math.max(-1, Math.min(1, score));
+    // Pick top emotion
+    const topEmotion = predictions.reduce((prev, current) =>
+      current.score > prev.score ? current : prev
+    );
 
-    // Calculate magnitude (intensity)
-    const magnitude = Math.min(1, (positiveCount + negativeCount) / Math.max(totalWords * 0.1, 1));
+    const emotionLabel = topEmotion.label.toLowerCase().trim();
+    const confidence = Math.min(1, Math.max(0, topEmotion.score));
+    const baseScore = emotionToSentiment[emotionLabel] ?? 0;
 
     return {
-      score: clampedScore,
-      magnitude: magnitude,
+      score: Math.max(-1, Math.min(1, baseScore)),
+      label: emotionLabel,  // ✅ return top emotion label
     };
-  }
-
-  /**
-   * Extract themes from journal entry
-   */
-  static extractThemes(text: string): string[] {
-    const lowerText = text.toLowerCase();
-    const themes: string[] = [];
-
-    Object.entries(this.themeKeywords).forEach(([theme, keywords]) => {
-      const matches = keywords.filter((keyword) => lowerText.includes(keyword));
-      if (matches.length > 0) {
-        themes.push(theme);
-      }
-    });
-
-    return themes;
-  }
-
-  /**
-   * Analyze entry and return full analysis
-   */
-  static analyzeEntry(entry: JournalEntry): JournalEntry {
-    const sentiment = this.analyze(entry.content);
-    const themes = this.extractThemes(entry.content);
-
-    return {
-      ...entry,
-      sentiment,
-      themes,
-    };
-  }
-
-  /**
-   * Get theme statistics from multiple entries
-   */
-  static getThemeStats(entries: JournalEntry[]): Theme[] {
-    const themeMap = new Map<string, { count: number; totalSentiment: number; lastDate: string }>();
-
-    entries.forEach((entry) => {
-      entry.themes.forEach((theme) => {
-        const existing = themeMap.get(theme) || { count: 0, totalSentiment: 0, lastDate: entry.date };
-        themeMap.set(theme, {
-          count: existing.count + 1,
-          totalSentiment: existing.totalSentiment + entry.sentiment.score,
-          lastDate: entry.date > existing.lastDate ? entry.date : existing.lastDate,
-        });
-      });
-    });
-
-    return Array.from(themeMap.entries()).map(([name, stats]) => ({
-      name,
-      frequency: stats.count,
-      sentiment: stats.totalSentiment / stats.count,
-      lastMentioned: stats.lastDate,
-    })).sort((a, b) => b.frequency - a.frequency);
+  } catch (error) {
+    console.error('Error analyzing emotion:', error);
+    return { score: 0, label: 'neutral' };
   }
 }
 
+
+// Theme keywords for extraction (keyword-based, doesn't require API)
+const themeKeywords: Record<string, string[]> = {
+  'work': ['work', 'job', 'career', 'office', 'colleague', 'boss', 'meeting', 'project', 'deadline', 'task'],
+  'family': ['family', 'parent', 'child', 'sibling', 'mother', 'father', 'son', 'daughter', 'relative'],
+  'relationships': ['friend', 'partner', 'relationship', 'dating', 'love', 'romance', 'social'],
+  'health': ['health', 'exercise', 'workout', 'fitness', 'diet', 'illness', 'pain', 'doctor', 'medical'],
+  'creativity': ['creative', 'art', 'music', 'writing', 'drawing', 'design', 'project', 'idea', 'inspiration'],
+  'stress': ['stress', 'anxious', 'worried', 'overwhelmed', 'pressure', 'tension', 'nervous'],
+  'gratitude': ['grateful', 'thankful', 'blessed', 'appreciate', 'appreciation'],
+  'growth': ['learned', 'growth', 'improved', 'progress', 'better', 'development', 'skill'],
+};
+
+/**
+ * Extract themes from journal entry (keyword-based, client-side compatible)
+ */
+export async function extractThemes(text: string): Promise<string[]> {
+  const lowerText = text.toLowerCase();
+  const themes: string[] = [];
+
+  Object.entries(themeKeywords).forEach(([theme, keywords]) => {
+    const matches = keywords.filter((keyword) => lowerText.includes(keyword));
+    if (matches.length > 0) {
+      themes.push(theme);
+    }
+  });
+
+  return themes;
+}
+
+/**
+ * Analyze entry and return full analysis (sentiment + themes)
+ * Note: This is a server action, so it should be called from server components or API routes
+ */
+export async function analyzeEntry(entry: JournalEntry): Promise<JournalEntry> {
+  const sentiment = await analyzeEmotion(entry.content);
+  const themes = await extractThemes(entry.content);
+
+  return {
+    ...entry,
+    sentiment,
+    themes,
+  };
+}
+
+/**
+ * Get theme statistics from multiple entries
+ */
+export async function getThemeStats(entries: JournalEntry[]): Promise<Theme[]> {
+  const themeMap = new Map<string, { count: number; totalSentiment: number; lastDate: string }>();
+
+  entries.forEach((entry) => {
+    entry.themes.forEach((theme) => {
+      const existing = themeMap.get(theme) || { count: 0, totalSentiment: 0, lastDate: entry.date };
+      themeMap.set(theme, {
+        count: existing.count + 1,
+        totalSentiment: existing.totalSentiment + entry.sentiment.score,
+        lastDate: entry.date > existing.lastDate ? entry.date : existing.lastDate,
+      });
+    });
+  });
+
+  return Array.from(themeMap.entries()).map(([name, stats]) => ({
+    name,
+    frequency: stats.count,
+    sentiment: stats.totalSentiment / stats.count,
+    lastMentioned: stats.lastDate,
+  })).sort((a, b) => b.frequency - a.frequency);
+}

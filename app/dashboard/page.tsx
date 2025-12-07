@@ -21,13 +21,13 @@ export default function Dashboard() {
     loadData()
   }, [])
 
-  const loadData = () => {
+  const loadData = async () => {
     try {
       const allEntries = JournalStorage.getAllEntries()
       setEntries(allEntries)
 
-      const weekly = ReflectionGenerator.getOrGenerateSummary('weekly')
-      const monthly = ReflectionGenerator.getOrGenerateSummary('monthly')
+      const weekly = await ReflectionGenerator.getOrGenerateSummary('weekly')
+      const monthly = await ReflectionGenerator.getOrGenerateSummary('monthly')
 
       setWeeklySummary(weekly)
       setMonthlySummary(monthly)

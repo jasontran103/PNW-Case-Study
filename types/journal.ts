@@ -9,8 +9,8 @@ export interface JournalEntry {
 }
 
 export interface SentimentScore {
-  score: number; // -1 to 1, where -1 is very negative, 1 is very positive
-  magnitude: number; // 0 to 1, intensity of the emotion
+  label: string; // this indicates the emotion
+  score: number; // shows the intensity of the emotion
 }
 
 export type Mood = 'very-happy' | 'happy' | 'neutral' | 'sad' | 'very-sad' | 'anxious' | 'calm' | 'energized';

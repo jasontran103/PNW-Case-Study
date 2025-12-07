@@ -1,6 +1,6 @@
 import { JournalEntry, ReflectionSummary, Theme } from '@/types/journal';
 import { JournalStorage } from './storage';
-import { SentimentAnalyzer } from './sentiment';
+import { getThemeStats } from './sentiment';
 import { format, startOfWeek, endOfWeek, startOfMonth, endOfMonth, subWeeks, subMonths } from 'date-fns';
 
 /**
@@ -10,7 +10,7 @@ export class ReflectionGenerator {
   /**
    * Generate weekly summary
    */
-  static generateWeeklySummary(date: Date = new Date()): ReflectionSummary {
+  static async generateWeeklySummary(date: Date = new Date()): Promise<ReflectionSummary> {
     const weekStart = startOfWeek(date, { weekStartsOn: 1 }); // Monday
     const weekEnd = endOfWeek(date, { weekStartsOn: 1 });
 
@@ -21,7 +21,7 @@ export class ReflectionGenerator {
   /**
    * Generate monthly summary
    */
-  static generateMonthlySummary(date: Date = new Date()): ReflectionSummary {
+  static async generateMonthlySummary(date: Date = new Date()): Promise<ReflectionSummary> {
     const monthStart = startOfMonth(date);
     const monthEnd = endOfMonth(date);
 
@@ -32,12 +32,12 @@ export class ReflectionGenerator {
   /**
    * Generate summary for a period
    */
-  private static generateSummary(
+  private static async generateSummary(
     entries: JournalEntry[],
     period: 'weekly' | 'monthly',
     startDate: Date,
     endDate: Date
-  ): ReflectionSummary {
+  ): Promise<ReflectionSummary> {
     if (entries.length === 0) {
       return {
         period,
@@ -50,7 +50,7 @@ export class ReflectionGenerator {
       };
     }
 
-    const keyThemes = SentimentAnalyzer.getThemeStats(entries);
+    const keyThemes = await getThemeStats(entries);
     const sentimentTrend = entries.reduce((sum, e) => sum + e.sentiment.score, 0) / entries.length;
     const insights = this.generateInsights(entries, keyThemes, sentimentTrend);
 
@@ -133,7 +133,7 @@ export class ReflectionGenerator {
   /**
    * Get or generate summary for a period
    */
-  static getOrGenerateSummary(period: 'weekly' | 'monthly', date: Date = new Date()): ReflectionSummary {
+  static async getOrGenerateSummary(period: 'weekly' | 'monthly', date: Date = new Date()): Promise<ReflectionSummary> {
     const summaries = JournalStorage.getSummaries();
     const periodStart = period === 'weekly' 
       ? startOfWeek(date, { weekStartsOn: 1 })
@@ -150,8 +150,8 @@ export class ReflectionGenerator {
     }
 
     const summary = period === 'weekly' 
-      ? this.generateWeeklySummary(date)
-      : this.generateMonthlySummary(date);
+      ? await this.generateWeeklySummary(date)
+      : await this.generateMonthlySummary(date);
 
     if (summary.entryCount > 0) {
       JournalStorage.saveSummary(summary);
