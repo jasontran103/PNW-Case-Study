@@ -2,6 +2,10 @@
 
 A private, empathetic, and intelligent journaling companion that makes self-reflection a seamless and insightful daily habit.
 
+## 🎥 Demo Video
+
+Watch the demo on Loom: [MindScribe AI Demo](https://www.loom.com/share/dcd9a881b7934b258555368671080aeb)
+
 ## 🎯 Features
 
 - **Dynamic, Empathetic Prompts**: Context-aware questions based on your recent entries
